@@ -1,5 +1,6 @@
 import { ObjectId } from 'mongodb'
 import { connectToDatabase } from '@/src/lib/mongodb'
+import { logErrorSecurely } from '@/src/lib/error-logger'
 import type { IUser, GoogleUserInfo, UserError } from '@/src/types/user'
 
 export async function getOrCreateUser(googleInfo: GoogleUserInfo): Promise<IUser | UserError> {
@@ -46,6 +47,7 @@ export async function getOrCreateUser(googleInfo: GoogleUserInfo): Promise<IUser
       _id: result.insertedId,
     }
   } catch (error) {
+    logErrorSecurely('getOrCreateUser', error)
     return {
       code: 'USER_CREATE_ERROR',
       message: 'Failed to create or get user',
@@ -62,6 +64,7 @@ export async function getUserById(userId: string): Promise<IUser | null | UserEr
 
     return user as IUser | null
   } catch (error) {
+    logErrorSecurely('getUserById', error)
     return {
       code: 'USER_FETCH_ERROR',
       message: 'Failed to fetch user',

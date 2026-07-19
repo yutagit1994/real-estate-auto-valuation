@@ -3,6 +3,7 @@ import { exchangeCodeForTokens } from '@/src/lib/auth'
 import { getGoogleUserInfo } from '@/src/lib/google-api'
 import { getOrCreateUser, isUserError } from '@/src/lib/user-management'
 import { setUserIdCookie } from '@/src/lib/session'
+import { logErrorSecurely } from '@/src/lib/error-logger'
 
 export async function GET(request: NextRequest) {
   try {
@@ -118,6 +119,7 @@ export async function GET(request: NextRequest) {
 
     return response
   } catch (error) {
+    logErrorSecurely('OAuth callback handler', error)
     return NextResponse.json(
       {
         error: 'CALLBACK_ERROR',

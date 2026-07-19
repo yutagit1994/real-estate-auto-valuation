@@ -1,3 +1,4 @@
+import { logErrorSecurely } from '@/src/lib/error-logger'
 import type { GoogleUserInfo } from '@/src/types/user'
 
 const GOOGLE_USERINFO_ENDPOINT = 'https://www.googleapis.com/oauth2/v2/userinfo'
@@ -11,6 +12,7 @@ export async function getGoogleUserInfo(accessToken: string): Promise<GoogleUser
     })
 
     if (!response.ok) {
+      logErrorSecurely('getGoogleUserInfo', `HTTP ${response.status}: ${response.statusText}`)
       return null
     }
 
@@ -23,6 +25,7 @@ export async function getGoogleUserInfo(accessToken: string): Promise<GoogleUser
       picture: data.picture,
     }
   } catch (error) {
+    logErrorSecurely('getGoogleUserInfo', error)
     return null
   }
 }

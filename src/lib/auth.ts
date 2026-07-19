@@ -1,3 +1,4 @@
+import { logErrorSecurely } from '@/src/lib/error-logger'
 import type { GoogleOAuthTokens, OAuthError } from '@/src/types/auth'
 
 const GOOGLE_OAUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth'
@@ -58,10 +59,11 @@ export async function exchangeCodeForTokens(
       expiresAt: Date.now() + (data.expires_in || 3600) * 1000,
     }
   } catch (error) {
+    logErrorSecurely('exchangeCodeForTokens', error)
     return {
       code: 'TOKEN_EXCHANGE_ERROR',
       message: 'An error occurred while exchanging the authorization code',
-      description: error instanceof Error ? error.message : 'Unknown error',
+      description: 'See logs for details',
     }
   }
 }
@@ -100,10 +102,11 @@ export async function refreshAccessToken(
       expiresAt: Date.now() + (data.expires_in || 3600) * 1000,
     }
   } catch (error) {
+    logErrorSecurely('refreshAccessToken', error)
     return {
       code: 'TOKEN_REFRESH_ERROR',
       message: 'An error occurred while refreshing the access token',
-      description: error instanceof Error ? error.message : 'Unknown error',
+      description: 'See logs for details',
     }
   }
 }
