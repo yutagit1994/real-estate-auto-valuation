@@ -1,0 +1,199 @@
+import { ObjectId } from 'mongodb'
+import { connectToDatabase } from '@/src/lib/mongodb'
+import type {
+  IProperty,
+  IValuation,
+  IComparableProperty,
+  IReplyDraft,
+  IAuditLog,
+  DatabaseError,
+} from '@/src/types/mongodb-models'
+
+export async function saveProperty(property: Omit<IProperty, '_id'>): Promise<IProperty | DatabaseError> {
+  try {
+    const { db } = await connectToDatabase()
+    const result = await db.collection('properties').insertOne(property)
+
+    return {
+      ...property,
+      _id: result.insertedId,
+    }
+  } catch (error) {
+    return {
+      code: 'PROPERTY_SAVE_ERROR',
+      message: 'Failed to save property',
+      details: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
+export async function getProperty(propertyId: string, userId: string): Promise<IProperty | null | DatabaseError> {
+  try {
+    const { db } = await connectToDatabase()
+    const property = await db.collection('properties').findOne({
+      _id: new ObjectId(propertyId),
+      userId,
+    })
+
+    return property as IProperty | null
+  } catch (error) {
+    return {
+      code: 'PROPERTY_FETCH_ERROR',
+      message: 'Failed to fetch property',
+      details: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
+export async function getUserProperties(userId: string, limit: number = 50): Promise<IProperty[] | DatabaseError> {
+  try {
+    const { db } = await connectToDatabase()
+    const properties = await db
+      .collection('properties')
+      .find({ userId })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .toArray()
+
+    return properties as IProperty[]
+  } catch (error) {
+    return {
+      code: 'PROPERTIES_FETCH_ERROR',
+      message: 'Failed to fetch user properties',
+      details: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
+export async function saveValuation(valuation: Omit<IValuation, '_id'>): Promise<IValuation | DatabaseError> {
+  try {
+    const { db } = await connectToDatabase()
+    const result = await db.collection('valuations').insertOne(valuation)
+
+    return {
+      ...valuation,
+      _id: result.insertedId,
+    }
+  } catch (error) {
+    return {
+      code: 'VALUATION_SAVE_ERROR',
+      message: 'Failed to save valuation',
+      details: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
+export async function getValuation(valuationId: string, userId: string): Promise<IValuation | null | DatabaseError> {
+  try {
+    const { db } = await connectToDatabase()
+    const valuation = await db.collection('valuations').findOne({
+      _id: new ObjectId(valuationId),
+      userId,
+    })
+
+    return valuation as IValuation | null
+  } catch (error) {
+    return {
+      code: 'VALUATION_FETCH_ERROR',
+      message: 'Failed to fetch valuation',
+      details: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
+export async function getPropertyValuationHistory(propertyId: string, userId: string): Promise<IValuation[] | DatabaseError> {
+  try {
+    const { db } = await connectToDatabase()
+    const valuations = await db
+      .collection('valuations')
+      .find({ propertyId, userId })
+      .sort({ createdAt: -1 })
+      .toArray()
+
+    return valuations as IValuation[]
+  } catch (error) {
+    return {
+      code: 'VALUATION_HISTORY_ERROR',
+      message: 'Failed to fetch valuation history',
+      details: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
+export async function saveComparableProperty(
+  comparable: Omit<IComparableProperty, '_id'>
+): Promise<IComparableProperty | DatabaseError> {
+  try {
+    const { db } = await connectToDatabase()
+    const result = await db.collection('comparable_properties').insertOne(comparable)
+
+    return {
+      ...comparable,
+      _id: result.insertedId,
+    }
+  } catch (error) {
+    return {
+      code: 'COMPARABLE_SAVE_ERROR',
+      message: 'Failed to save comparable property',
+      details: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
+export async function saveReplyDraft(draft: Omit<IReplyDraft, '_id'>): Promise<IReplyDraft | DatabaseError> {
+  try {
+    const { db } = await connectToDatabase()
+    const result = await db.collection('reply_drafts').insertOne(draft)
+
+    return {
+      ...draft,
+      _id: result.insertedId,
+    }
+  } catch (error) {
+    return {
+      code: 'REPLY_DRAFT_SAVE_ERROR',
+      message: 'Failed to save reply draft',
+      details: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
+export async function getReplyDraft(draftId: string, userId: string): Promise<IReplyDraft | null | DatabaseError> {
+  try {
+    const { db } = await connectToDatabase()
+    const draft = await db.collection('reply_drafts').findOne({
+      _id: new ObjectId(draftId),
+      userId,
+    })
+
+    return draft as IReplyDraft | null
+  } catch (error) {
+    return {
+      code: 'REPLY_DRAFT_FETCH_ERROR',
+      message: 'Failed to fetch reply draft',
+      details: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
+export async function logAuditEvent(log: Omit<IAuditLog, '_id'>): Promise<IAuditLog | DatabaseError> {
+  try {
+    const { db } = await connectToDatabase()
+    const result = await db.collection('audit_logs').insertOne(log)
+
+    return {
+      ...log,
+      _id: result.insertedId,
+    }
+  } catch (error) {
+    return {
+      code: 'AUDIT_LOG_ERROR',
+      message: 'Failed to log audit event',
+      details: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
+export function isDatabaseError(value: unknown): value is DatabaseError {
+  return typeof value === 'object' && value !== null && 'code' in value && 'message' in value
+}
