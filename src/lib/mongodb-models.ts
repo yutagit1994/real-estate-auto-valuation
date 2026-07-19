@@ -194,6 +194,25 @@ export async function logAuditEvent(log: Omit<IAuditLog, '_id'>): Promise<IAudit
   }
 }
 
+export async function getPropertyReplyDrafts(propertyId: string, userId: string): Promise<IReplyDraft[] | DatabaseError> {
+  try {
+    const { db } = await connectToDatabase()
+    const drafts = await db
+      .collection('reply_drafts')
+      .find({ propertyId, userId })
+      .sort({ createdAt: -1 })
+      .toArray()
+
+    return drafts as IReplyDraft[]
+  } catch (error) {
+    return {
+      code: 'REPLY_DRAFTS_FETCH_ERROR',
+      message: 'Failed to fetch reply drafts',
+      details: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
 export function isDatabaseError(value: unknown): value is DatabaseError {
   return typeof value === 'object' && value !== null && 'code' in value && 'message' in value
 }
