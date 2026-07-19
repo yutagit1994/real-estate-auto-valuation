@@ -78,11 +78,11 @@ export async function GET(request: NextRequest) {
 
     const response = NextResponse.redirect(new URL('/dashboard', request.nextUrl.origin))
 
-    // Set Gmail tokens
+    // Set Gmail tokens (use 'lax' to allow cookies to persist through OAuth redirect)
     response.cookies.set('access_token', tokens.accessToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
+      sameSite: 'lax',
       path: '/',
       maxAge: tokens.expiresAt - Date.now(),
     })
@@ -91,7 +91,7 @@ export async function GET(request: NextRequest) {
       response.cookies.set('refresh_token', tokens.refreshToken, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
+        sameSite: 'lax',
         path: '/',
         maxAge: 30 * 24 * 60 * 60,
       })
@@ -100,7 +100,7 @@ export async function GET(request: NextRequest) {
     response.cookies.set('token_expires_at', tokens.expiresAt.toString(), {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
+      sameSite: 'lax',
       path: '/',
       maxAge: tokens.expiresAt - Date.now(),
     })
