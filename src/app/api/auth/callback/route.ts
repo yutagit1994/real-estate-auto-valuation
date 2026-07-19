@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { exchangeCodeForTokens } from '@/src/lib/auth'
+import { getGoogleUserInfo } from '@/src/lib/google-api'
+import { getOrCreateUser, isUserError } from '@/src/lib/user-management'
+import { setUserIdCookie } from '@/src/lib/session'
 
 export async function GET(request: NextRequest) {
   try {
@@ -52,8 +55,29 @@ export async function GET(request: NextRequest) {
       )
     }
 
+    // Get Google user info
+    const googleUserInfo = await getGoogleUserInfo(tokens.accessToken)
+
+    if (!googleUserInfo) {
+      return NextResponse.json(
+        {
+          error: 'USER_INFO_FETCH_ERROR',
+          message: 'Failed to fetch Google user info',
+        },
+        { status: 400 }
+      )
+    }
+
+    // Create or get user
+    const user = await getOrCreateUser(googleUserInfo)
+
+    if (isUserError(user)) {
+      return NextResponse.json(user, { status: 400 })
+    }
+
     const response = NextResponse.redirect(new URL('/dashboard', request.nextUrl.origin))
 
+    // Set Gmail tokens
     response.cookies.set('access_token', tokens.accessToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
@@ -76,6 +100,10 @@ export async function GET(request: NextRequest) {
       sameSite: 'strict',
       maxAge: tokens.expiresAt - Date.now(),
     })
+
+    // Set user session
+    const userIdCookie = setUserIdCookie(user._id!.toString())
+    response.cookies.set(userIdCookie.name, userIdCookie.value, userIdCookie.options)
 
     response.cookies.delete('oauth_state')
 

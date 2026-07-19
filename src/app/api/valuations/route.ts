@@ -1,12 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { saveValuation, isDatabaseError, logAuditEvent } from '@/src/lib/mongodb-models'
+import { getUserIdFromRequest } from '@/src/lib/session'
 import type { IValuation, IAuditLog } from '@/src/types/mongodb-models'
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json()
+    const userId = await getUserIdFromRequest(request)
 
-    const userId = 'user-placeholder' // TODO: Get from auth session
+    if (!userId) {
+      return NextResponse.json(
+        {
+          error: 'UNAUTHORIZED',
+          message: 'User not authenticated',
+        },
+        { status: 401 }
+      )
+    }
+
+    const body = await request.json()
 
     const valuation: Omit<IValuation, '_id'> = {
       propertyId: body.propertyId,

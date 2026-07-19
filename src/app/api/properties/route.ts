@@ -1,12 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { saveProperty, getUserProperties, isDatabaseError } from '@/src/lib/mongodb-models'
+import { getUserIdFromRequest } from '@/src/lib/session'
 import type { IProperty } from '@/src/types/mongodb-models'
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json()
+    const userId = await getUserIdFromRequest(request)
 
-    const userId = 'user-placeholder' // TODO: Get from auth session
+    if (!userId) {
+      return NextResponse.json(
+        {
+          error: 'UNAUTHORIZED',
+          message: 'User not authenticated',
+        },
+        { status: 401 }
+      )
+    }
+
+    const body = await request.json()
 
     const property: Omit<IProperty, '_id'> = {
       userId,
@@ -41,7 +52,18 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
-    const userId = 'user-placeholder' // TODO: Get from auth session
+    const userId = await getUserIdFromRequest(request)
+
+    if (!userId) {
+      return NextResponse.json(
+        {
+          error: 'UNAUTHORIZED',
+          message: 'User not authenticated',
+        },
+        { status: 401 }
+      )
+    }
+
     const limit = parseInt(request.nextUrl.searchParams.get('limit') || '50')
 
     const result = await getUserProperties(userId, Math.min(limit, 100))
