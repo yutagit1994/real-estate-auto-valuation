@@ -60,3 +60,8 @@ export function logInfoSecurely(context: string, message: string, data?: Record<
     })
   )
 }
+
+export const errorLogger = {
+  error: logErrorSecurely,
+  info: logInfoSecurely,
+}
