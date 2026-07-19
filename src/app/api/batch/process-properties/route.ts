@@ -1,16 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { processBatch } from '@/src/lib/gmail-batch'
+import { processBatch, DEFAULT_CONFIG } from '@/src/lib/gmail-batch'
 import { getUserIdFromRequest } from '@/src/lib/session'
 import { getValidAccessToken } from '@/src/lib/auth'
 import { logErrorSecurely } from '@/src/lib/error-logger'
+import { getProcessingLimitForDate } from '@/src/lib/mongodb-models'
 import type { BatchProcessingConfig } from '@/src/types/batch-processing'
 
 const BATCH_CONFIG: BatchProcessingConfig = {
-  maxPerRun: parseInt(process.env.BATCH_MAX_PER_RUN || '5'),
-  maxPerDay: parseInt(process.env.BATCH_MAX_PER_DAY || '20'),
-  maxPerMonth: parseInt(process.env.BATCH_MAX_PER_MONTH || '500'),
-  openaiLimitPerDay: parseInt(process.env.OPENAI_LIMIT_PER_DAY || '2000000'),
-  openaiLimitPerMonth: parseInt(process.env.OPENAI_LIMIT_PER_MONTH || '60000000'),
+  maxPerRun: parseInt(process.env.BATCH_MAX_PER_RUN || String(DEFAULT_CONFIG.maxPerRun)),
+  maxPerDay: parseInt(process.env.BATCH_MAX_PER_DAY || String(DEFAULT_CONFIG.maxPerDay)),
+  maxPerMonth: parseInt(process.env.BATCH_MAX_PER_MONTH || String(DEFAULT_CONFIG.maxPerMonth)),
+  openaiLimitPerDay: parseInt(process.env.OPENAI_LIMIT_PER_DAY || String(DEFAULT_CONFIG.openaiLimitPerDay)),
+  openaiLimitPerMonth: parseInt(process.env.OPENAI_LIMIT_PER_MONTH || String(DEFAULT_CONFIG.openaiLimitPerMonth)),
 }
 
 export async function POST(request: NextRequest) {

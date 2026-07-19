@@ -26,7 +26,7 @@ import type { IProcessingRecord } from '@/src/types/mongodb-models'
 import type { ExtractedPropertyData, ExtractedField } from '@/src/types/property-extraction'
 import type { ValuationParams, PropertyType } from '@/src/types/valuation-engine'
 
-const DEFAULT_CONFIG: BatchProcessingConfig = {
+export const DEFAULT_CONFIG: BatchProcessingConfig = {
   maxPerRun: 5,
   maxPerDay: 20,
   maxPerMonth: 500,
@@ -139,11 +139,27 @@ export async function processBatch(
     const dailyLimit = await getProcessingLimitForDate(userId, today)
 
     let dailyCount = 0
+    let dailyTokens = 0
     if (dailyLimit && !isDatabaseError(dailyLimit)) {
       dailyCount = dailyLimit.processedCount
+      dailyTokens = dailyLimit.openaiTotalTokens
     }
 
     if (dailyCount >= config.maxPerDay) {
+      return {
+        batchId,
+        processedCount: 0,
+        succeededCount: 0,
+        reviewCount: 0,
+        failedCount: 0,
+        skippedCount: 0,
+        details: [],
+        totalTokensUsed: 0,
+        timestamp: new Date(),
+      }
+    }
+
+    if (dailyTokens >= config.openaiLimitPerDay) {
       return {
         batchId,
         processedCount: 0,
@@ -487,4 +503,4 @@ export async function processBatch(
   }
 }
 
-export { BatchProcessingConfig, BatchProcessingResult, DEFAULT_CONFIG }
+export { BatchProcessingConfig, BatchProcessingResult }
