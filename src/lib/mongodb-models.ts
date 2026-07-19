@@ -6,6 +6,8 @@ import type {
   IComparableProperty,
   IReplyDraft,
   IAuditLog,
+  IProcessingRecord,
+  IProcessingLimit,
   DatabaseError,
 } from '@/src/types/mongodb-models'
 
@@ -208,6 +210,127 @@ export async function getPropertyReplyDrafts(propertyId: string, userId: string)
     return {
       code: 'REPLY_DRAFTS_FETCH_ERROR',
       message: 'Failed to fetch reply drafts',
+      details: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
+export async function saveProcessingRecord(
+  record: Omit<IProcessingRecord, '_id'>
+): Promise<IProcessingRecord | DatabaseError> {
+  try {
+    const { db } = await connectToDatabase()
+    const result = await db.collection('processing_records').insertOne(record)
+
+    return {
+      ...record,
+      _id: result.insertedId,
+    }
+  } catch (error) {
+    return {
+      code: 'PROCESSING_RECORD_SAVE_ERROR',
+      message: 'Failed to save processing record',
+      details: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
+export async function getProcessingRecord(
+  messageId: string,
+  userId: string
+): Promise<IProcessingRecord | null | DatabaseError> {
+  try {
+    const { db } = await connectToDatabase()
+    const record = await db.collection('processing_records').findOne({
+      messageId,
+      userId,
+    })
+
+    return record as IProcessingRecord | null
+  } catch (error) {
+    return {
+      code: 'PROCESSING_RECORD_FETCH_ERROR',
+      message: 'Failed to fetch processing record',
+      details: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
+export async function getProcessingLimitForDate(
+  userId: string,
+  date: string
+): Promise<IProcessingLimit | null | DatabaseError> {
+  try {
+    const { db } = await connectToDatabase()
+    const limit = await db.collection('processing_limits').findOne({
+      userId,
+      date,
+    })
+
+    return limit as IProcessingLimit | null
+  } catch (error) {
+    return {
+      code: 'PROCESSING_LIMIT_FETCH_ERROR',
+      message: 'Failed to fetch processing limit',
+      details: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
+export async function updateProcessingLimit(
+  userId: string,
+  date: string,
+  incrementCount: number,
+  tokensUsed: number
+): Promise<IProcessingLimit | DatabaseError> {
+  try {
+    const { db } = await connectToDatabase()
+    const result = await db.collection('processing_limits').findOneAndUpdate(
+      { userId, date },
+      {
+        $inc: {
+          processedCount: incrementCount,
+          openaiTotalTokens: tokensUsed,
+        },
+        $set: {
+          updatedAt: new Date(),
+        },
+      },
+      { upsert: true, returnDocument: 'after' }
+    )
+
+    if (!result || result.value === null) {
+      throw new Error('Failed to update processing limit')
+    }
+
+    return result.value
+  } catch (error) {
+    return {
+      code: 'PROCESSING_LIMIT_UPDATE_ERROR',
+      message: 'Failed to update processing limit',
+      details: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
+export async function getUserPropertiesForBatch(
+  userId: string,
+  limit: number = 5
+): Promise<IProperty[] | DatabaseError> {
+  try {
+    const { db } = await connectToDatabase()
+    const properties = await db
+      .collection('properties')
+      .find({ userId })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .toArray()
+
+    return properties as IProperty[]
+  } catch (error) {
+    return {
+      code: 'BATCH_PROPERTIES_FETCH_ERROR',
+      message: 'Failed to fetch properties for batch',
       details: error instanceof Error ? error.message : 'Unknown error',
     }
   }

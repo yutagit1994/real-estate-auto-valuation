@@ -91,6 +91,41 @@ export interface IAuditLog {
   createdAt: Date
 }
 
+export interface IProcessingRecord {
+  _id?: ObjectId
+  messageId: string
+  userId: string
+  threadId: string
+  status: 'completed' | 'failed' | 'in_progress' | 'skipped'
+  result?: {
+    propertyId?: string
+    valuationId?: string
+    draftId?: string
+  }
+  error?: {
+    code: string
+    message: string
+  }
+  requiresReview?: boolean
+  reviewReason?: string
+  createdAt: Date
+  completedAt?: Date
+}
+
+export interface IProcessingLimit {
+  _id?: ObjectId
+  userId: string
+  date: string // YYYY-MM-DD
+  processedCount: number
+  openaiInputTokens: number
+  openaiOutputTokens: number
+  openaiTotalTokens: number
+  limitPerDay: number
+  limitPerMonth: number
+  createdAt: Date
+  updatedAt: Date
+}
+
 export interface DatabaseError {
   code: string
   message: string

@@ -285,3 +285,115 @@ export async function saveDraftReply(
   throw new Error('Not implemented')
 }
 
+const LABEL_NAMES: { [key: string]: string } = {
+  '査定候補': 'Label_1',
+  '査定済み': 'Label_2',
+  '査定要確認': 'Label_3',
+  '査定エラー': 'Label_4',
+}
+
+export async function fetchGmailMessagesByLabel(
+  accessToken: string,
+  labels: string[],
+  maxResults: number = 5
+): Promise<ParsedGmailMessage[] | GmailError> {
+  try {
+    const labelQuery = labels
+      .map((label) => {
+        const hasNegation = label.startsWith('-')
+        const cleanLabel = label.replace('-', '')
+        const operator = hasNegation ? '-label:' : 'label:'
+        return `${operator}${cleanLabel}`
+      })
+      .join(' ')
+
+    const query = `${labelQuery} has:attachment is:unread`
+
+    const listResponse = await fetch(
+      `${GMAIL_API_BASE}/messages?q=${encodeURIComponent(query)}&maxResults=${maxResults}`,
+      {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      }
+    )
+
+    if (!listResponse.ok) {
+      return {
+        code: 'GMAIL_LABEL_FILTER_ERROR',
+        message: 'Failed to fetch messages by label',
+        description: `HTTP ${listResponse.status}`,
+      }
+    }
+
+    const listData = await listResponse.json()
+    const messageIds = listData.messages?.map((m: { id: string }) => m.id) || []
+
+    if (messageIds.length === 0) {
+      return []
+    }
+
+    const messages: ParsedGmailMessage[] = []
+
+    for (const messageId of messageIds) {
+      const message = await fetchAndParseGmailMessage(accessToken, messageId)
+      if (!('code' in message)) {
+        messages.push(message)
+      }
+    }
+
+    return messages
+  } catch (error) {
+    return {
+      code: 'GMAIL_FETCH_BY_LABEL_ERROR',
+      message: 'An error occurred while fetching messages by label',
+      description: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
+export async function modifyGmailMessageLabel(
+  accessToken: string,
+  messageId: string,
+  labelName: string,
+  action: 'add' | 'remove'
+): Promise<boolean | GmailError> {
+  try {
+    const labelId = LABEL_NAMES[labelName]
+    if (!labelId) {
+      return {
+        code: 'INVALID_LABEL',
+        message: `Label not found: ${labelName}`,
+      }
+    }
+
+    const body = action === 'add'
+      ? { addLabelIds: [labelId] }
+      : { removeLabelIds: [labelId] }
+
+    const response = await fetch(`${GMAIL_API_BASE}/messages/${messageId}/modify`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    })
+
+    if (!response.ok) {
+      return {
+        code: 'GMAIL_LABEL_MODIFY_ERROR',
+        message: `Failed to ${action} label`,
+        description: `HTTP ${response.status}`,
+      }
+    }
+
+    return true
+  } catch (error) {
+    return {
+      code: 'GMAIL_LABEL_MODIFY_ERROR',
+      message: 'An error occurred while modifying labels',
+      description: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
