@@ -5,80 +5,92 @@ import { getOrCreateUser, isUserError } from '@/src/lib/user-management'
 import { setUserIdCookie } from '@/src/lib/session'
 import { logErrorSecurely } from '@/src/lib/error-logger'
 
-export async function GET(request: NextRequest) {
-  try {
-    const searchParams = request.nextUrl.searchParams
-    const code = searchParams.get('code')
-    const state = searchParams.get('state')
-    const error = searchParams.get('error')
+function redirectToLoginWithError(origin: string, errorType: string): NextResponse {
+  const errorMessages: Record<string, string> = {
+    'oauth_denied': 'Googleログインがキャンセルされました',
+    'missing_code': 'ログイン処理に失敗しました。もう一度試してください',
+    'state_mismatch': 'セキュリティ検証に失敗しました。ブラウザのCookieを確認して、もう一度ログインしてください',
+    'state_missing': 'ログインセッションが無効です。もう一度ログインしてください',
+    'user_fetch_error': 'ユーザー情報の取得に失敗しました',
+    'callback_error': 'ログイン処理中にエラーが発生しました。もう一度試してください',
+  }
 
+  const message = errorMessages[errorType] || 'ログイン処理に失敗しました'
+  const encodedError = encodeURIComponent(message)
+  const loginUrl = new URL('/login', origin)
+  loginUrl.searchParams.set('error', encodedError)
+
+  const response = NextResponse.redirect(loginUrl)
+
+  response.cookies.set('oauth_state', '', {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 0,
+  })
+
+  return response
+}
+
+export async function GET(request: NextRequest) {
+  const origin = request.nextUrl.origin
+  const searchParams = request.nextUrl.searchParams
+  const code = searchParams.get('code')
+  const state = searchParams.get('state')
+  const error = searchParams.get('error')
+
+  try {
     if (error) {
-      return NextResponse.json(
-        {
-          error: 'OAUTH_DENIED',
-          message: `OAuth request was denied: ${error}`,
-        },
-        { status: 400 }
-      )
+      logErrorSecurely('OAuth denied by user', { error })
+      return redirectToLoginWithError(origin, 'oauth_denied')
     }
 
     if (!code) {
-      return NextResponse.json(
-        {
-          error: 'MISSING_CODE',
-          message: 'Authorization code not provided',
-        },
-        { status: 400 }
-      )
+      logErrorSecurely('OAuth code missing', { state })
+      return redirectToLoginWithError(origin, 'missing_code')
     }
 
     const stateCookie = request.cookies.get('oauth_state')?.value
-    if (!state || !stateCookie || state !== stateCookie) {
-      return NextResponse.json(
-        {
-          error: 'STATE_MISMATCH',
-          message: 'OAuth state validation failed',
-        },
-        { status: 400 }
-      )
+
+    if (!state) {
+      logErrorSecurely('OAuth state parameter missing', {})
+      return redirectToLoginWithError(origin, 'state_missing')
+    }
+
+    if (!stateCookie) {
+      logErrorSecurely('OAuth state cookie missing', {})
+      return redirectToLoginWithError(origin, 'state_missing')
+    }
+
+    if (state !== stateCookie) {
+      logErrorSecurely('OAuth state mismatch', { hasState: !!state, hasCookie: !!stateCookie })
+      return redirectToLoginWithError(origin, 'state_mismatch')
     }
 
     const tokens = await exchangeCodeForTokens(code)
 
     if ('code' in tokens) {
-      return NextResponse.json(
-        {
-          error: tokens.code,
-          message: tokens.message,
-          description: tokens.description,
-        },
-        { status: 400 }
-      )
+      logErrorSecurely('Token exchange failed', { code: tokens.code })
+      return redirectToLoginWithError(origin, 'callback_error')
     }
 
-    // Get Google user info
     const googleUserInfo = await getGoogleUserInfo(tokens.accessToken)
 
     if (!googleUserInfo) {
-      return NextResponse.json(
-        {
-          error: 'USER_INFO_FETCH_ERROR',
-          message: 'Failed to fetch Google user info',
-        },
-        { status: 400 }
-      )
+      logErrorSecurely('Google user info fetch failed', {})
+      return redirectToLoginWithError(origin, 'user_fetch_error')
     }
 
-    // Create or get user
     const user = await getOrCreateUser(googleUserInfo)
 
     if (isUserError(user)) {
-      return NextResponse.json(user, { status: 400 })
+      logErrorSecurely('User creation/fetch failed', { code: user.code })
+      return redirectToLoginWithError(origin, 'callback_error')
     }
 
-    const response = NextResponse.redirect(new URL('/dashboard', request.nextUrl.origin))
+    const response = NextResponse.redirect(new URL('/dashboard', origin))
 
-    // Set Gmail tokens (use 'lax' to allow cookies to persist through OAuth redirect)
     response.cookies.set('access_token', tokens.accessToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
@@ -105,7 +117,6 @@ export async function GET(request: NextRequest) {
       maxAge: tokens.expiresAt - Date.now(),
     })
 
-    // Set user session
     const userIdCookie = setUserIdCookie(user._id!.toString())
     response.cookies.set(userIdCookie.name, userIdCookie.value, userIdCookie.options)
 
@@ -120,12 +131,6 @@ export async function GET(request: NextRequest) {
     return response
   } catch (error) {
     logErrorSecurely('OAuth callback handler', error)
-    return NextResponse.json(
-      {
-        error: 'CALLBACK_ERROR',
-        message: 'An error occurred during OAuth callback',
-      },
-      { status: 500 }
-    )
+    return redirectToLoginWithError(origin, 'callback_error')
   }
 }
