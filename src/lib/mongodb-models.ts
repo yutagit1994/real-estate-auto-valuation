@@ -10,6 +10,7 @@ import type {
   IProcessingLimit,
   DatabaseError,
 } from '@/src/types/mongodb-models'
+import type { IPropertyReview } from '@/src/types/review-workflow'
 
 export async function saveProperty(property: Omit<IProperty, '_id'>): Promise<IProperty | DatabaseError> {
   try {
@@ -331,6 +332,167 @@ export async function getUserPropertiesForBatch(
     return {
       code: 'BATCH_PROPERTIES_FETCH_ERROR',
       message: 'Failed to fetch properties for batch',
+      details: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
+export async function savePropertyReview(
+  review: Omit<IPropertyReview, '_id'>
+): Promise<IPropertyReview | DatabaseError> {
+  try {
+    const { db } = await connectToDatabase()
+    const result = await db.collection('property_reviews').insertOne(review)
+
+    return {
+      ...review,
+      _id: result.insertedId.toString(),
+    }
+  } catch (error) {
+    return {
+      code: 'REVIEW_SAVE_ERROR',
+      message: 'Failed to save review',
+      details: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
+export async function getPropertyReview(
+  reviewId: string,
+  userId: string
+): Promise<IPropertyReview | null | DatabaseError> {
+  try {
+    const { db } = await connectToDatabase()
+    const review = await db.collection('property_reviews').findOne({
+      _id: new ObjectId(reviewId),
+      userId,
+    })
+
+    if (!review) return null
+
+    return {
+      ...review,
+      _id: review._id.toString(),
+    } as IPropertyReview
+  } catch (error) {
+    return {
+      code: 'REVIEW_FETCH_ERROR',
+      message: 'Failed to fetch review',
+      details: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
+export async function getUserReviewsByStatus(
+  userId: string,
+  status?: string,
+  limit: number = 20
+): Promise<IPropertyReview[] | DatabaseError> {
+  try {
+    const { db } = await connectToDatabase()
+    const query = { userId, ...(status && { status }) }
+    const reviews = await db
+      .collection('property_reviews')
+      .find(query)
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .toArray()
+
+    return reviews.map((review) => ({
+      ...review,
+      _id: review._id.toString(),
+    })) as IPropertyReview[]
+  } catch (error) {
+    return {
+      code: 'REVIEWS_FETCH_ERROR',
+      message: 'Failed to fetch reviews',
+      details: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
+export async function updatePropertyReviewStatus(
+  reviewId: string,
+  userId: string,
+  status: string,
+  reason?: string
+): Promise<IPropertyReview | DatabaseError> {
+  try {
+    const { db } = await connectToDatabase()
+    const updateData: Record<string, any> = {
+      status,
+      updatedAt: new Date(),
+    }
+
+    if (status === 'approved') {
+      updateData.approvedAt = new Date()
+    } else if (status === 'rejected') {
+      updateData.rejectedAt = new Date()
+      if (reason) {
+        updateData.rejectionReason = reason
+      }
+    }
+
+    const result = await db.collection('property_reviews').findOneAndUpdate(
+      {
+        _id: new ObjectId(reviewId),
+        userId,
+      },
+      {
+        $set: updateData,
+      },
+      { returnDocument: 'after' }
+    )
+
+    if (!result || result.value === null) {
+      return {
+        code: 'REVIEW_NOT_FOUND',
+        message: 'Review not found',
+        details: 'The review you are trying to update does not exist',
+      }
+    }
+
+    return {
+      ...result.value,
+      _id: result.value._id.toString(),
+    } as IPropertyReview
+  } catch (error) {
+    return {
+      code: 'REVIEW_UPDATE_ERROR',
+      message: 'Failed to update review',
+      details: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
+export async function getReviewCountsByStatus(userId: string): Promise<Record<string, number> | DatabaseError> {
+  try {
+    const { db } = await connectToDatabase()
+    const result = await db
+      .collection('property_reviews')
+      .aggregate([
+        { $match: { userId } },
+        { $group: { _id: '$status', count: { $sum: 1 } } },
+      ])
+      .toArray()
+
+    const counts: Record<string, number> = {
+      pending_review: 0,
+      needs_revision: 0,
+      approved: 0,
+      rejected: 0,
+      sent: 0,
+    }
+
+    result.forEach((doc) => {
+      counts[doc._id] = doc.count
+    })
+
+    return counts
+  } catch (error) {
+    return {
+      code: 'REVIEW_COUNT_ERROR',
+      message: 'Failed to fetch review counts',
       details: error instanceof Error ? error.message : 'Unknown error',
     }
   }
