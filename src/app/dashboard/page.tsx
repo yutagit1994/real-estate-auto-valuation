@@ -1,7 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { Header } from '@/src/components/Header'
+import { DashboardNav } from '@/src/components/DashboardNav'
 import { PropertyList } from '@/src/components/PropertyList'
 import type { IProperty } from '@/src/types/mongodb-models'
 
@@ -25,9 +27,6 @@ export default function DashboardPage() {
         const propertiesData = await propertiesRes.json()
         setProperties(propertiesData.properties || [])
 
-        // Try to get user info from a hypothetical endpoint or from cookies
-        // For now, we'll just show a generic user email
-        // This would be enhanced if we add a /api/user endpoint
         setUserEmail('ユーザー')
       } catch (err) {
         const message = err instanceof Error ? err.message : 'エラーが発生しました'
@@ -44,6 +43,7 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Header userEmail={userEmail} />
+      <DashboardNav />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="mb-8">
@@ -53,11 +53,33 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <PropertyList
-          properties={properties}
-          isLoading={isLoading}
-          error={error}
-        />
+        {properties.length === 0 && !isLoading && !error && (
+          <div className="bg-white rounded-lg shadow p-12 text-center">
+            <p className="text-gray-600 mb-6">物件がまだ登録されていません</p>
+            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+              <Link
+                href="/dashboard/batch-monitor"
+                className="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors"
+              >
+                バッチ処理状況を確認
+              </Link>
+              <Link
+                href="/dashboard/reviews"
+                className="inline-flex items-center px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white font-medium rounded-lg transition-colors"
+              >
+                レビュー一覧を確認
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {!error && (
+          <PropertyList
+            properties={properties}
+            isLoading={isLoading}
+            error={error}
+          />
+        )}
       </main>
     </div>
   )
