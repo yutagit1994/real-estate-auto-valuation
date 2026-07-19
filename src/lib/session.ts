@@ -31,6 +31,7 @@ export function setUserIdCookie(userId: string): { name: string; value: string; 
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'strict',
+      path: '/',
       maxAge: 30 * 24 * 60 * 60, // 30 days
     },
   }
@@ -43,6 +44,7 @@ export function clearUserIdCookie(): { name: string; options: any } {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'strict',
+      path: '/',
       maxAge: 0,
     },
   }

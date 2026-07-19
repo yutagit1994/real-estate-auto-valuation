@@ -82,6 +82,7 @@ export async function GET(request: NextRequest) {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'strict',
+      path: '/',
       maxAge: tokens.expiresAt - Date.now(),
     })
 
@@ -90,6 +91,7 @@ export async function GET(request: NextRequest) {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'strict',
+        path: '/',
         maxAge: 30 * 24 * 60 * 60,
       })
     }
@@ -98,6 +100,7 @@ export async function GET(request: NextRequest) {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'strict',
+      path: '/',
       maxAge: tokens.expiresAt - Date.now(),
     })
 
@@ -105,7 +108,13 @@ export async function GET(request: NextRequest) {
     const userIdCookie = setUserIdCookie(user._id!.toString())
     response.cookies.set(userIdCookie.name, userIdCookie.value, userIdCookie.options)
 
-    response.cookies.delete('oauth_state')
+    response.cookies.set('oauth_state', '', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 0,
+    })
 
     return response
   } catch (error) {

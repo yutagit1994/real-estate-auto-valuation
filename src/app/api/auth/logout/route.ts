@@ -9,9 +9,27 @@ export async function POST(request: NextRequest) {
     const userIdCookie = clearUserIdCookie()
     response.cookies.set(userIdCookie.name, '', userIdCookie.options)
 
-    response.cookies.delete('access_token')
-    response.cookies.delete('refresh_token')
-    response.cookies.delete('token_expires_at')
+    response.cookies.set('access_token', '', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      path: '/',
+      maxAge: 0,
+    })
+    response.cookies.set('refresh_token', '', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      path: '/',
+      maxAge: 0,
+    })
+    response.cookies.set('token_expires_at', '', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      path: '/',
+      maxAge: 0,
+    })
 
     return response
   } catch (error) {
